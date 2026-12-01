@@ -1,10 +1,14 @@
 {
   "name": "day17",
+  "type": "module",
   "version": "0.1.0",
   "files": [
     "day17_bg.wasm",
-    "day17.js"
+    "day17.js",
+    "snippets"
   ],
-  "module": "day17.js",
-  "sideEffects": false
+  "main": "day17.js",
+  "sideEffects": [
+    "./snippets/*"
+  ]
 }

@@ -1,4 +1,3 @@
-mod input;
 mod page;
 mod util;
 
@@ -6,6 +5,8 @@ use wasm_bindgen::{prelude::*, Clamped};
 use web_sys::ImageData;
 
 use std::collections::{VecDeque, HashSet};
+use std::io;
+use std::ops::RangeInclusive;
 
 use crate::util::sleep;
 
@@ -14,9 +15,15 @@ const OFFSET: usize = 300;
 const SPRING: (usize, usize) = (500, 0);
 const N_ITERATIONS: usize = 700;
 
-#[wasm_bindgen(start)]
-pub async fn main() {
-    let mut map = read_input();
+#[wasm_bindgen]
+pub async fn run(input: String) {
+    let mut map = match read_input(&input) {
+        Err(err) => {
+            log!("ERROR: Failed to parse input: {}", err);
+            return;
+        },
+        Ok(m) => m,
+    };
     map.print();
 
     for _ in 0..N_ITERATIONS {
@@ -43,40 +50,20 @@ pub async fn main() {
     log!("There are {} water tiles at rest", count_at_rest);
 }
 
-fn read_input() -> Map {
-    let input = input::INPUT;
-
+fn read_input(input: &str) -> io::Result<Map> {
     let mut clay_ranges = Vec::new();
     let mut ymin = std::usize::MAX;
     let mut ymax = 0;
     for line in input.lines() {
-        let mut iter = line.splitn(2, ",");
-        let first = iter.next().unwrap().trim();
-        let second = iter.next().unwrap().trim();
+        let (rx, ry) = parse_line(line)?;
 
-        let mut iter = first.splitn(2, "=");
-        let first_var = iter.next().unwrap().trim();
-        let first_value: usize = iter.next().unwrap().trim().parse().unwrap();
-
-        let mut iter = second.splitn(2, "=");
-        let _second_var = iter.next().unwrap().trim();
-        let second_value = iter.next().unwrap().trim();
-
-        let mut iter = second_value.splitn(2, "..");
-        let second_value_start: usize = iter.next().unwrap().trim().parse().unwrap();
-        let second_value_end: usize = iter.next().unwrap().trim().parse().unwrap();
-
-        let first_range = first_value..=first_value;
-        let second_range = second_value_start..=second_value_end;
-        if first_var == "x" {
-            clay_ranges.push((first_range, second_range));
-            ymin = ymin.min(second_value_start);
-            ymax = ymax.max(second_value_end);
-        } else {
-            clay_ranges.push((second_range, first_range));
-            ymin = ymin.min(first_value);
-            ymax = ymax.max(first_value);
+        if *rx.start() < OFFSET || *rx.end() >= OFFSET + WIDTH {
+            return Err(io::Error::new(io::ErrorKind::Other, format!("x={:?} is outside of {}..{}", rx, OFFSET, OFFSET + WIDTH)));
         }
+
+        ymin = ymin.min(*ry.start());
+        ymax = ymax.max(*ry.end());
+        clay_ranges.push((rx, ry));
     }
 
     let mut cells: Vec<[char; WIDTH]> = Vec::new();
@@ -95,7 +82,27 @@ fn read_input() -> Map {
     // Water spring
     cells[SPRING.1][SPRING.0-OFFSET] = '+';
 
-    Map { cells: cells, ymin, ymax }
+    Ok(Map { cells: cells, ymin, ymax })
+}
+
+/// Parse input of the format `x=495, y=2..7` or `y=7, x=495..501`.
+fn parse_line(line: &str) -> io::Result<(RangeInclusive<usize>, RangeInclusive<usize>)> {
+    let (first, second) = line.split_once(",").ok_or_else(|| io::Error::new(io::ErrorKind::Other, format!("failed to parse line {:?}", line)))?;
+    let (first_var, first_value) = first.trim().split_once("=").ok_or_else(|| io::Error::new(io::ErrorKind::Other, format!("failed to parse {:?}", first)))?;
+    let (_second_var, second_value) = second.trim().split_once("=").ok_or_else(|| io::Error::new(io::ErrorKind::Other, format!("failed to parse {:?}", second)))?;
+    let (second_value_start, second_value_end) = second_value.split_once("..").ok_or_else(|| io::Error::new(io::ErrorKind::Other, format!("failed to parse range {:?}", second_value)))?;
+
+    let first_value: usize = first_value.parse().map_err(|_| io::Error::new(io::ErrorKind::Other, format!("not a number {:?}", first_value)))?;
+    let second_value_start: usize = second_value_start.parse().map_err(|_| io::Error::new(io::ErrorKind::Other, format!("not a number {:?}", second_value_start)))?;
+    let second_value_end: usize = second_value_end.parse().map_err(|_| io::Error::new(io::ErrorKind::Other, format!("not a number {:?}", second_value_end)))?;
+
+    let first_range = first_value..=first_value;
+    let second_range = second_value_start..=second_value_end;
+    if first_var.trim() == "x" {
+        Ok((first_range, second_range))
+    } else {
+        Ok((second_range, first_range))
+    }
 }
 
 struct Map {
