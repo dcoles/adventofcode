@@ -2,7 +2,6 @@
 //! <https://adventofcode.com/2026/day/1>
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
 use std::fs;
 
 const INPUT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/input.txt");
@@ -18,7 +17,7 @@ fn main() {
 }
 
 fn part1(input: &Input) -> usize {
-    let counts = frequencies(&input.values);
+    let counts = aoc::algorithms::frequencies(&input.values);
 
     let mut counts: Vec<_> = counts.into_iter().collect();
     counts.sort_by_key(|&(_, count)| Reverse(count));
@@ -27,22 +26,12 @@ fn part1(input: &Input) -> usize {
 }
 
 fn part2(input: &Input) -> usize {
-    let counts = frequencies(&input.values);
+    let counts = aoc::algorithms::frequencies(&input.values);
 
     let mut counts: Vec<_> = counts.into_iter().collect();
     counts.sort_by_key(|&(_, count)| count);
 
     counts.iter().take(3).map(|&(value, _)| value).product()
-}
-
-fn frequencies(values: &[usize]) -> BTreeMap<usize, usize> {
-    let mut counts = BTreeMap::new();
-
-    for &value in values {
-        *counts.entry(value).or_default() += 1;
-    }
-
-    counts
 }
 
 #[derive(Debug)]

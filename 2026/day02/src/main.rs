@@ -1,8 +1,7 @@
 //! Advent of Code 2026: Day 2
 //! <https://adventofcode.com/2026/day/2>
 
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
+use std::collections::hash_map::Entry;
 use std::fs;
 
 const INPUT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/input.txt");
@@ -29,7 +28,7 @@ fn part1(input: &Input) -> usize {
 }
 
 fn part2(input: &Input) -> usize {
-    let mut counts = frequencies(&input.values);
+    let mut counts = aoc::algorithms::frequencies(&input.values);
     let mut pos = 0;
 
     while !counts.is_empty() {
@@ -53,16 +52,6 @@ fn part2(input: &Input) -> usize {
     }
 
     pos
-}
-
-fn frequencies(values: &[usize]) -> BTreeMap<usize, usize> {
-    let mut counts = BTreeMap::new();
-
-    for &x in values {
-        *counts.entry(x).or_default() += 1;
-    }
-
-    counts
 }
 
 fn offset(pos: usize, x: usize) -> usize {
