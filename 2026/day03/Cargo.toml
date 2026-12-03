@@ -1,0 +1,8 @@
+[package]
+name = "day03"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aoc.workspace = true
+indoc = "2.0.8"

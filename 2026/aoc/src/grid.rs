@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::fmt::Display;
 use std::ops::{Index, Range};
+use std::str::FromStr;
 
 /// Grid coordinate `[x, y]`
 pub type Pos = [isize; 2];
@@ -36,6 +38,12 @@ impl<T> Grid<T> {
             .map(|(&Key { y, x }, value)| ([x, y], value))
     }
 
+    pub fn iter_from(&self, [x, y]: Pos) -> impl Iterator<Item = (Pos, &T)> {
+        self.data
+            .range(Key { y, x }..)
+            .map(|(&Key { y, x }, value)| ([x, y], value))
+    }
+
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (Pos, &mut T)> {
         self.data
             .iter_mut()
@@ -51,6 +59,10 @@ impl<T> Grid<T> {
 
     pub fn get(&self, [x, y]: Pos) -> Option<&T> {
         self.data.get(&Key { y, x })
+    }
+
+    pub fn contains(&self, [x, y]: Pos) -> bool {
+        self.data.contains_key(&Key { y, x })
     }
 
     pub fn insert(&mut self, [x, y]: Pos, value: T) -> Option<T> {
@@ -92,11 +104,40 @@ impl<T> Index<Pos> for Grid<T> {
     }
 }
 
+impl FromStr for Grid<char> {
+    type Err = Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let mut grid = Grid::default();
+
+        for (y, line) in s.lines().enumerate() {
+            for (x, c) in line.trim_end().chars().enumerate() {
+                grid.insert([x as isize, y as isize], c);
+            }
+        }
+
+        Ok(grid)
+    }
+}
+
 impl Display for Grid<char> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for y in self.y_range() {
             for x in self.x_range() {
-                write!(f, "{}", self.get([x, y]).unwrap_or(&'.'))?
+                write!(f, "{}", self.get([x, y]).unwrap_or(&' '))?
+            }
+            writeln!(f)?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Display for Grid<()> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for y in self.y_range() {
+            for x in self.x_range() {
+                write!(f, "{}", if self.contains([x, y]) { '#' } else { ' ' })?
             }
             writeln!(f)?;
         }
@@ -171,6 +212,42 @@ mod tests {
 
         assert_eq!(values, vec!['a', 'b', 'c', 'd']);
         assert_eq!(positions, vec![[0, 0], [1, 0], [0, 1], [1, 1]]);
+    }
+
+    #[test]
+    fn test_iter_from_row_major() {
+        let mut grid = Grid::default();
+        grid.insert([0, 0], 'a');
+        grid.insert([0, 1], 'c');
+        grid.insert([1, 0], 'b');
+        grid.insert([1, 1], 'd');
+
+        let positions: Vec<_> = grid.iter_from([1, 0]).map(|(pos, _)| pos).collect();
+
+        assert_eq!(positions, vec![[1, 0], [0, 1], [1, 1]]);
+    }
+
+    #[test]
+    fn test_iter_from_missing_start() {
+        let mut grid = Grid::default();
+        grid.insert([0, 0], 'a');
+        grid.insert([5, 0], 'b');
+        grid.insert([0, 1], 'c');
+
+        let values: Vec<_> = grid.iter_from([1, 0]).map(|(_, &c)| c).collect();
+        assert_eq!(values, vec!['b', 'c']);
+
+        assert_eq!(grid.iter_from([1, 1]).count(), 0);
+    }
+
+    #[test]
+    fn test_contains() {
+        let mut grid = Grid::default();
+        grid.insert([3, 5], 'a');
+
+        assert!(grid.contains([3, 5]));
+        assert!(!grid.contains([5, 3]));
+        assert!(!grid.contains([0, 0]));
     }
 
     #[test]
@@ -263,6 +340,6 @@ mod tests {
         grid.insert([-1, 0], '#');
         grid.insert([1, 1], '@');
 
-        assert_eq!(grid.to_string(), "#..\n..@\n");
+        assert_eq!(grid.to_string(), "#  \n  @\n");
     }
 }
